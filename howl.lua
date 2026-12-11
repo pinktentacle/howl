@@ -25,6 +25,17 @@
 engine.name = "Howl"
 
 local musicutil = require("musicutil")
+local Splash = include("lib/splash")
+local splash_t0 = nil      -- the opening plays until splash_t0 + Splash.DUR, or a key
+local swallowed = {}       -- keys whose press skipped the opening: their release too
+
+local function splashing()
+  return splash_t0 ~= nil and util.time() < splash_t0 + Splash.DUR
+end
+local function skip_splash()
+  if splashing() then splash_t0 = nil; return true end
+  return false
+end
 
 local g = grid.connect()
 local m_in
@@ -844,6 +855,11 @@ function redraw()
   screen.line_width(1)
   screen.font_face(1)
   screen.font_size(8)
+  if splashing() then
+    Splash.draw(util.time() - splash_t0)
+    screen.update()
+    return
+  end
   if page == 1 then draw_play()
   elseif page == 2 then draw_groove()
   elseif page == 3 then draw_drums()
@@ -878,6 +894,23 @@ end
 local function grid_redraw()
   if not g.device then return end
   g:all(0)
+  if splashing() then
+    -- the opening: a filter's peak sweeping the top rows, the kick pulsing
+    -- on the bottom one, all fading out
+    local t = util.time() - splash_t0
+    local fade = util.clamp(Splash.DUR - t, 0, 1)
+    local head = (t * 9) % 16
+    local kick = math.exp(-(t % 0.32) / 0.08)
+    for x = 1, 16 do
+      local d = math.abs(x - 1 - head)
+      d = math.min(d, 16 - d)
+      local n = 1 + math.floor(math.exp(-d * d / 4) * 3.99)
+      for r = 5 - n, 4 do g:led(x, r, math.floor(((r == 5 - n) and 6 or 2) * fade + 0.5)) end
+      if (x - 1) % 4 == 0 then g:led(x, 8, math.floor((1 + 5 * kick) * fade + 0.5)) end
+    end
+    g:refresh()
+    return
+  end
   for x = 1, 16 do
     local s = groove[x]
     local here = playing and x == step
@@ -896,6 +929,7 @@ local function grid_redraw()
 end
 
 g.key = function(x, y, z)
+  if z == 1 and skip_splash() then return end
   if z == 0 then return end
   local s = groove[x]
   if y <= 4 then s.cut = row_value(y); lane = 1
@@ -930,6 +964,7 @@ local function audition(which)
 end
 
 function enc(n, d)
+  if skip_splash() then return end
   if n == 1 and k1 then
     page = util.clamp(page + d, 1, #PAGES)
     return
@@ -970,6 +1005,10 @@ end
 
 function key(n, z)
   if n == 1 then k1 = z == 1; return end
+  -- a press that skips the opening does nothing else, nor its release (K3
+  -- would end a scream)
+  if z == 1 and skip_splash() then swallowed[n] = true; return end
+  if z == 0 and swallowed[n] then swallowed[n] = nil; return end
   if n == 2 and z == 1 then
     if playing then stop() else start() end
     return
@@ -997,6 +1036,7 @@ end
 -- ------------------------------------------------------------------------
 
 function init()
+  splash_t0 = util.time()
   load_groove()
   add_params()
   params:bang() -- connects the midi device too, and picks the kit
@@ -1024,7 +1064,7 @@ function init()
     end
   end)
   if params:get("autoplay") == 2 then start() end
-  say("K2 to play", 2)
+  say("K2 to play", Splash.DUR + 2)
 end
 
 function cleanup()
