@@ -75,6 +75,13 @@ the synth alone.
 - row 7 hats: on, accented, open, off;
 - row 8 kicks: on, accented, off.
 
+A grid of 64 shows eight steps, those of the step chosen: hold K1 and press
+its left half for steps 1 to 8, its right half for 9 to 16. On a grid of
+256 the filter has eight rows (8 closed, 4 open, above it past it), and each
+way to strike a drum has its row: 9 claps; 10 and 11 snares, accented and
+plain; 12 to 14 hats, open, accented and closed; 15 and 16 kicks, accented
+and plain.
+
 **MIDI:**
 - keys play the synth over the sequence;
 - the mod wheel is the hand on the filter;

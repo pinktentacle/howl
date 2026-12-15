@@ -20,6 +20,7 @@
 -- grid: rows 1-4 the filter,
 --       5 clap, 6 snare,
 --       7 hat, 8 kick
+--   (64 and 256: see README)
 -- midi: keys, mod wheel, bend
 
 engine.name = "Howl"
@@ -38,6 +39,11 @@ local function skip_splash()
 end
 
 local g = grid.connect()
+-- the grid's keys across and down: 8 x 8, 16 x 8 or 16 x 16
+local function grid_size()
+  local c, r = g.cols or 0, g.rows or 0
+  return c > 0 and math.min(c, 16) or 16, r > 0 and math.min(r, 16) or 8
+end
 local m_in
 
 local DATA = _path.data .. "howl/"
@@ -878,52 +884,75 @@ end
 
 -- ------------------------------------------------------------------------
 -- grid: rows 1-4 the filter (4 closed, 2 open, 1 past it), 5 claps,
--- 6 snares, 7 hats (closed, accented, open), 8 kicks (on, accented)
+-- 6 snares, 7 hats (closed, accented, open), 8 kicks (on, accented). On 64
+-- keys, eight steps: those of the one chosen (K1 held, the left half of the
+-- grid: 1 to 8, the right half: 9 to 16). On 256, the filter has eight rows
+-- (8 closed, 4 open) and each way to strike a drum a row of its own.
 
-local function row_value(r)
+-- rows 9 to 16: the drum, how it is struck, its light
+local TALL = {
+  { "clap", 1, 7 }, { "snare", 2, 11 }, { "snare", 1, 5 }, { "hat", 3, 7 },
+  { "hat", 2, 10 }, { "hat", 1, 4 }, { "kick", 2, 11 }, { "kick", 1, 5 },
+}
+local LANE_OF = { clap = 5, snare = 4, hat = 6, kick = 3 }
+
+-- the filter at row r of n, and the row of a value
+local function row_value(r, n)
   local c, o = params:get("closed"), params:get("open")
-  return util.clamp(c + (4 - r) * (o - c) / 2, 0, CUT_MAX)
+  return util.clamp(c + (n - r) * (o - c) / (n / 2), 0, CUT_MAX)
 end
 
-local function value_row(v)
+local function value_row(v, n)
   local c, o = params:get("closed"), params:get("open")
-  local k = (o - c) ~= 0 and (v - c) / ((o - c) / 2) or 0
-  return util.clamp(4 - math.floor(k + 0.5), 1, 4)
+  local k = (o - c) ~= 0 and (v - c) / ((o - c) / (n / 2)) or 0
+  return util.clamp(n - math.floor(k + 0.5), 1, n)
 end
 
 local function grid_redraw()
   if not g.device then return end
   g:all(0)
+  local cols, rows = grid_size()
+  local n = rows // 2          -- the filter's rows
   if splashing() then
     -- the opening: a filter's peak sweeping the top rows, the kick pulsing
     -- on the bottom one, all fading out
     local t = util.time() - splash_t0
     local fade = util.clamp(Splash.DUR - t, 0, 1)
-    local head = (t * 9) % 16
+    local head = (t * 9 * cols / 16) % cols
     local kick = math.exp(-(t % 0.32) / 0.08)
-    for x = 1, 16 do
+    for x = 1, cols do
       local d = math.abs(x - 1 - head)
-      d = math.min(d, 16 - d)
-      local n = 1 + math.floor(math.exp(-d * d / 4) * 3.99)
-      for r = 5 - n, 4 do g:led(x, r, math.floor(((r == 5 - n) and 6 or 2) * fade + 0.5)) end
-      if (x - 1) % 4 == 0 then g:led(x, 8, math.floor((1 + 5 * kick) * fade + 0.5)) end
+      d = math.min(d, cols - d) * 16 / cols
+      local up = 1 + math.floor(math.exp(-d * d / 4) * (n - 0.01))
+      for r = n + 1 - up, n do g:led(x, r, math.floor(((r == n + 1 - up) and 6 or 2) * fade + 0.5)) end
+      if (x - 1) % (cols // 4) == 0 then g:led(x, rows, math.floor((1 + 5 * kick) * fade + 0.5)) end
     end
     g:refresh()
     return
   end
-  for x = 1, 16 do
-    local s = groove[x]
-    local here = playing and x == step
-    local top = value_row(s.cut)
-    for r = 1, 4 do
+  for x = 1, cols do
+    local i = (cols < 16 and sel > 8) and x + 8 or x
+    local s = groove[i]
+    local here = playing and i == step
+    local rest = here and 1 or 0
+    -- K1 held: which half is shown
+    if cols < 16 and k1 and (x > 4) == (sel > 8) then rest = 2 end
+    local top = value_row(s.cut, n)
+    for r = 1, n do
       if r == top then g:led(x, r, here and 15 or 10)
       elseif r > top then g:led(x, r, here and 6 or 3)
-      elseif here then g:led(x, r, 1) end
+      elseif rest > 0 then g:led(x, r, rest) end
     end
-    g:led(x, 5, s.clap > 0 and (here and 15 or 7) or (here and 1 or 0))
-    g:led(x, 6, s.snare > 0 and (here and 15 or (s.snare == 2 and 11 or 5)) or (here and 1 or 0))
-    g:led(x, 7, s.hat > 0 and (here and 15 or ({ 4, 10, 7 })[s.hat]) or (here and 1 or 0))
-    g:led(x, 8, s.kick > 0 and (here and 15 or (s.kick == 2 and 11 or 5)) or (here and 1 or 0))
+    if rows > 8 then
+      for k, q in ipairs(TALL) do
+        g:led(x, n + k, s[q[1]] == q[2] and (here and 15 or q[3]) or rest)
+      end
+    else
+      g:led(x, 5, s.clap > 0 and (here and 15 or 7) or rest)
+      g:led(x, 6, s.snare > 0 and (here and 15 or (s.snare == 2 and 11 or 5)) or rest)
+      g:led(x, 7, s.hat > 0 and (here and 15 or ({ 4, 10, 7 })[s.hat]) or rest)
+      g:led(x, 8, s.kick > 0 and (here and 15 or (s.kick == 2 and 11 or 5)) or rest)
+    end
   end
   g:refresh()
 end
@@ -931,8 +960,21 @@ end
 g.key = function(x, y, z)
   if z == 1 and skip_splash() then return end
   if z == 0 then return end
+  local cols, rows = grid_size()
+  local n = rows // 2
+  if cols < 16 then
+    if k1 then
+      sel = (sel - 1) % 8 + (x > 4 and 9 or 1)
+      return
+    end
+    if sel > 8 then x = x + 8 end
+  end
   local s = groove[x]
-  if y <= 4 then s.cut = row_value(y); lane = 1
+  if y <= n then s.cut = row_value(y, n); lane = 1
+  elseif rows > 8 then
+    local q = TALL[y - n]
+    s[q[1]] = s[q[1]] == q[2] and 0 or q[2]
+    lane = LANE_OF[q[1]]
   elseif y == 5 then s.clap = s.clap > 0 and 0 or 1; lane = 5
   elseif y == 6 then s.snare = (s.snare + 1) % 3; lane = 4
   elseif y == 7 then s.hat = (s.hat + 1) % 4; lane = 6
