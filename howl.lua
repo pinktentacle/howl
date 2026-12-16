@@ -773,13 +773,13 @@ local function draw_drums()
   if k == 1 then draw_fitted()
   elseif k == 2 then draw_machine(M808, "808")
   else draw_machine(M909, "909") end
-  if k == 3 and takes == 0 then
+  if k == 3 and takes == 0 and not (msg and util.time() < msg_until) then
     screen.level(0)
     screen.rect(4, 26, 120, 12)
     screen.fill()
     screen.level(10)
     screen.move(64, 34)
-    screen.text_center("hats: no takes in audio/tr909-ar")
+    screen.text_center("no hats in audio/tr909-ar")
   end
 end
 
@@ -873,7 +873,8 @@ function redraw()
   else draw_pedal() end
   if msg and util.time() < msg_until then
     screen.level(0)
-    screen.rect(14, 24, 100, 14)
+    local w = math.max(100, screen.text_extents(msg) + 8)
+    screen.rect(64 - w / 2, 24, w, 14)
     screen.fill()
     screen.level(15)
     screen.move(64, 33)
