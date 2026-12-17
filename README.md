@@ -1,9 +1,9 @@
 # howl
 
+![the opening](screenshots/opening.png)
+
 A Juno-106 screaming into a distortion pedal, and a drum machine: the
 classic French-house groove.
-
-![playing: the filter's path over the bar, the steps below](screenshots/playing.png)
 
 - The synth holds one low note: a square wave, its sub-oscillator up and
   some noise.
@@ -25,7 +25,13 @@ classic French-house groove.
 | K3 (hold) | scream: the filter jumps up while held |
 | K1 + E1 | page: play, groove, drums, juno, pedal |
 
+On the play page, the line is the filter's path: where it passes the sound, from low on the left to high on the right, shivering when the resonance screams. The thin upright lines are the harmonics of the note, and the sub below them. Underneath, one bar for each sixteenth shows where the filter goes on that step, with the drums below it: kick and snare as squares, the clap as a dot, the hat as a dash. The bright step is the one playing, and the number at the top right is the tempo.
+
+![playing: the filter's path over the bar, the steps below](screenshots/playing.png)
+
 **groove:** six lanes over sixteen steps. E1 picks the lane, E2 the step.
+
+On the groove page, the top line names the lane, the step and its value (here the filter, step 1, 0.21). The tall bars are the filter on each step, the small dashes under them the note, and the squares below the drums, one row each; a brighter square is an accent. The dotted lines are the closed and open positions of the filter, and the frame is the step you are on.
 
 ![groove: the filter lane, a bar per step, and the drums below](screenshots/groove.png)
 
@@ -61,6 +67,8 @@ their own hats.
 **juno:** the panel's sliders: res, env, kbd, the bender's depth on the
 filter, pwm, sub, noise, hpf. E2 picks one, E3 moves it, K3 puts it back
 where howl sets it.
+
+The top line names the slider and its value (here the resonance, 0.92). Each slider is one of the panel's: the white one is the one E3 moves.
 
 ![juno: the sliders](screenshots/juno.png)
 
